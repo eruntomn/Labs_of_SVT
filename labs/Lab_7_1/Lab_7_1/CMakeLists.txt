@@ -1,0 +1,15 @@
+﻿cmake_minimum_required(VERSION 3.10)
+project(Lab_7_1)
+set(CMAKE_CXX_STANDARD 17)
+
+add_executable(TCPServer TCPServer.cpp)
+add_executable(TCPClient TCPClient.cpp)
+add_executable(UDPServer UDPServer.cpp)
+add_executable(UDPClient UDPClient.cpp)
+
+if(WIN32)
+    target_link_libraries(TCPServer ws2_32)
+    target_link_libraries(TCPClient ws2_32)
+    target_link_libraries(UDPServer ws2_32)
+    target_link_libraries(UDPClient ws2_32)
+endif()
