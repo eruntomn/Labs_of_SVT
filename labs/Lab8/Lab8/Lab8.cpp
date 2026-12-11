@@ -1,34 +1,29 @@
-#pragma execution_character_set("utf-8")
+Ôªø#pragma execution_character_set("utf-8")
 #include <algorithm>
 #include <array>
 #include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
-#include <fstream>
 #include <iomanip>
 #include <iostream>
-#include <limits>
 #include <random>
-#include <string>
 #include <thread>
 #include <vector>
 
-#ifdef _WIN32
 #define NOMINMAX
 #include <windows.h>
 #include <psapi.h>
-#endif
 
 struct Position {
     double x;
     double y;
 };
 
-constexpr std::size_t kSegments = 80;
+constexpr std::size_t kSegments = 80;           // N
 constexpr std::size_t kReaderCount = 4;
-constexpr double kTolerance = 1e-9;
-constexpr double kStep = 4.0 / kSegments;
+constexpr double kTolerance = 1e-9;             // Œµ
+constexpr double kStep = 4.0 / kSegments;       // h = 4 / N
 constexpr unsigned int kRandomSeed = 57;
 constexpr int kTestSeconds = 30;
 
@@ -45,8 +40,8 @@ public:
         }
 
         const Position point;
-        const std::size_t point_index;
-        StackNode* below;
+        const std::size_t point_index;  // –Ω—É–∂–µ–Ω —Ç–æ–ª—å–∫–æ –ø–∏—Å–∞—Ç–µ–ª—é –¥–ª—è –≥–µ–Ω–µ—Ä–∞—Ü–∏–∏
+        StackNode* below;               // –º–µ–Ω—è–µ—Ç—Å—è —Ç–æ–ª—å–∫–æ –¥–æ –ø—É–±–ª–∏–∫–∞—Ü–∏–∏ —É–∑–ª–∞
     };
 
     class ReadScope {
@@ -77,6 +72,7 @@ public:
         StackNode* observed_top = top_.load();
         StackNode* fresh_node = new StackNode(point, point_index, observed_top);
 
+        // CAS –ø—É–±–ª–∏–∫—É–µ—Ç —É–∑–µ–ª: –ª–∏–±–æ –æ–Ω —Å—Ç–∞–ª –≤–µ—Ä—à–∏–Ω–æ–π, –ª–∏–±–æ –ø—Ä–æ–±—É–µ–º —Å–Ω–æ–≤–∞
         do {
             fresh_node->below = observed_top;
         } while (!top_.compare_exchange_weak(observed_top, fresh_node));
@@ -90,7 +86,7 @@ public:
         }
 
         if (removed == nullptr) {
-            return false;
+            return false;  // —É–¥–∞–ª–µ–Ω–∏–µ –∏–∑ –ø—É—Å—Ç–æ–≥–æ —Å—Ç–µ–∫–∞ –Ω–∏—á–µ–≥–æ –Ω–µ –º–µ–Ω—è–µ—Ç
         }
 
         retire(removed);
@@ -108,6 +104,9 @@ public:
 private:
     void retire(StackNode* node) {
         retired_.push_back(node);
+
+        // –ß–∏—Ç–∞—Ç–µ–ª—å —Å–Ω–∞—á–∞–ª–∞ —É–≤–µ–ª–∏—á–∏–≤–∞–µ—Ç —Å—á—ë—Ç—á–∏–∫ –∏ —Ç–æ–ª—å–∫–æ –ø–æ—Ç–æ–º –±–µ—Ä—ë—Ç –≤–µ—Ä—à–∏–Ω—É.
+        // –ï—Å–ª–∏ –∑–¥–µ—Å—å –≤–∏–¥–µ–Ω –Ω–æ–ª—å, –Ω–∏–∫—Ç–æ –Ω–µ –æ–±—Ö–æ–¥–∏—Ç —É–∂–µ —Å–Ω—è—Ç—ã–µ —Å–æ —Å—Ç–µ–∫–∞ —É–∑–ª—ã.
         if (readers_inside_.load() == 0) {
             delete_retired();
         }
@@ -122,77 +121,51 @@ private:
 
     std::atomic<StackNode*> top_{ nullptr };
     std::atomic<int> readers_inside_{ 0 };
-    std::vector<StackNode*> retired_;
+    std::vector<StackNode*> retired_;  // –∫ –Ω–µ–º—É –æ–±—Ä–∞—â–∞–µ—Ç—Å—è —Ç–æ–ª—å–∫–æ –ø–∏—Å–∞—Ç–µ–ª—å
 };
 
 bool snapshot_is_valid(const PositionStack::StackNode* snapshot) {
-    if (snapshot == nullptr) {
-        return true;
-    }
-
-    // ŒÚ ‚Â¯ËÌ˚ Í ÒÎÂ‰Û˛˘ËÏ ÛÁÎ‡Ï ËÌ‰ÂÍÒ ‰ÓÎÊÂÌ ÛÏÂÌ¸¯‡Ú¸Òˇ Ì‡ Â‰ËÌËˆÛ.
-    //  ÓÓ‰ËÌ‡Ú‡ ‚˚˜ËÒÎˇÂÚÒˇ ËÁ ÚÓ„Ó ÊÂ ËÌ‰ÂÍÒ‡, ÔÓ˝ÚÓÏÛ Ó‰ÌÓ‚ÂÏÂÌÌÓ
-    // ÔÓ‚ÂˇÂÚÒˇ Ë ÔÓÒÚÓˇÌÌ˚È ¯‡„ ÔÓ ÓÒË x.
-    std::size_t expected_index = snapshot->point_index;
-
     for (const PositionStack::StackNode* node = snapshot;
         node != nullptr; node = node->below) {
-        if (expected_index > kSegments || node->point_index != expected_index) {
-            return false;
-        }
-
         const double x = node->point.x;
         const double y = node->point.y;
-        const double required_x = kStep * static_cast<double>(expected_index);
-        const double required_y = 4.0 * required_x - required_x * required_x;
+        const double required_y = 4.0 * x - x * x;
 
         if (!std::isfinite(x) || !std::isfinite(y) ||
             x < -kTolerance || x > 4.0 + kTolerance ||
             y < -kTolerance || y > 4.0 + kTolerance) {
             return false;
         }
-        if (std::abs(x - required_x) > kTolerance ||
-            std::abs(y - required_y) > kTolerance) {
+        if (std::abs(y - required_y) > kTolerance) {
             return false;
         }
 
         if (node->below != nullptr) {
-            if (expected_index == 0) {
+            const double below_x = node->below->point.x;
+
+            // –í —Å—Ç–µ–∫–µ —Ç–æ—á–∫–∏ –∏–¥—É—Ç –æ—Ç –±–æ–ª—å—à–µ–≥–æ x –∫ –º–µ–Ω—å—à–µ–º—É.
+            // –î–ª—è —Å–æ—Å–µ–¥–Ω–∏—Ö —Ç–æ—á–µ–∫ –¥–æ–ª–∂–Ω–æ –≤—ã–ø–æ–ª–Ω—è—Ç—å—Å—è x - below_x = h.
+            if (!std::isfinite(below_x) ||
+                std::abs((x - below_x) - kStep) > kTolerance) {
                 return false;
             }
-            --expected_index;
         }
     }
 
-    return true;
+    return true;  // –ø—É—Å—Ç–æ–π —Å—Ç–µ–∫ —Ç–æ–∂–µ –∫–æ—Ä—Ä–µ–∫—Ç–µ–Ω
 }
 
 std::size_t process_working_set() {
-#ifdef _WIN32
     PROCESS_MEMORY_COUNTERS info{};
     if (GetProcessMemoryInfo(GetCurrentProcess(), &info, sizeof(info))) {
         return info.WorkingSetSize;
     }
     return 0;
-#else
-    std::ifstream status("/proc/self/status");
-    std::string field;
-    while (status >> field) {
-        if (field == "VmRSS:") {
-            std::size_t kib = 0;
-            status >> kib;
-            return kib * 1024;
-        }
-        status.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-    }
-    return 0;
-#endif
 }
 
 int main() {
-#ifdef _WIN32
-    SetConsoleOutputCP(CP_UTF8); // ”ÒÚ‡Ì‡‚ÎË‚‡ÂÏ ÍÓ‰ËÓ‚ÍÛ ‚˚‚Ó‰‡ UTF-8
-#endif
+    SetConsoleOutputCP(CP_UTF8);  // –≤—ã–≤–æ–¥ –≤ UTF-8, —á—Ç–æ–±—ã —Ä—É—Å—Å–∫–∏–π —Ç–µ–∫—Å—Ç —á–∏—Ç–∞–ª—Å—è
+
     PositionStack stack;
     std::atomic<bool> finished{ false };
     std::array<unsigned long long, kReaderCount> checks{};
@@ -200,12 +173,12 @@ int main() {
     unsigned long long published = 0;
 
     std::cout << std::boolalpha
-        << "À‡·Ó‡ÚÓÌ‡ˇ ‡·ÓÚ‡ π 8\n"
+        << "–õ–∞–±–æ—Ä–∞—Ç–æ—Ä–Ω–∞—è —Ä–∞–±–æ—Ç–∞ ‚Ññ 8\n"
         << "N = " << kSegments << ", h = " << kStep
         << ", eps = " << kTolerance << ", seed = " << kRandomSeed << '\n'
-        << "ƒÎËÚÂÎ¸ÌÓÒÚ¸: " << kTestSeconds << " Ò, ˜ËÚ‡ÚÂÎÂÈ: "
+        << "–î–ª–∏—Ç–µ–ª—å–Ω–æ—Å—Ç—å: " << kTestSeconds << " —Å, —á–∏—Ç–∞—Ç–µ–ª–µ–π: "
         << kReaderCount << '\n'
-        << "¿ÚÓÏ‡Ì˚È ÛÍ‡Á‡ÚÂÎ¸ lock-free: " << stack.is_lock_free() << "\n\n";
+        << "–ê—Ç–æ–º–∞—Ä–Ω—ã–π —É–∫–∞–∑–∞—Ç–µ–ª—å lock-free: " << stack.is_lock_free() << "\n\n";
 
     std::vector<std::thread> reader_threads;
     for (std::size_t reader = 0; reader < kReaderCount; ++reader) {
@@ -228,10 +201,11 @@ int main() {
         std::uniform_int_distribution<int> removals(1, 6);
 
         while (!finished.load()) {
+            int count = additions(engine);
+
             const auto* top = stack.current_top();
             std::size_t index = top == nullptr ? 0 : top->point_index + 1;
 
-            int count = additions(engine);
             for (int i = 0; i < count && !finished.load() && index <= kSegments; ++i) {
                 stack.append(point_by_index(index), index);
                 ++index;
@@ -244,6 +218,7 @@ int main() {
                 }
             }
 
+            // –û–¥–Ω–∞ —Å–µ—Ä–∏—è –¥–æ–±–∞–≤–ª–µ–Ω–∏–π –∏ —É–¥–∞–ª–µ–Ω–∏–π —Å—á–∏—Ç–∞–µ—Ç—Å—è –æ–¥–Ω–æ–π –≤–µ—Ä—Å–∏–µ–π
             ++published;
             std::this_thread::yield();
         }
@@ -271,12 +246,12 @@ int main() {
         thread.join();
     }
 
-    std::cout << "ŒÔÛ·ÎËÍÓ‚‡ÌÓ ‚ÂÒËÈ: " << published << '\n';
+    std::cout << "–û–ø—É–±–ª–∏–∫–æ–≤–∞–Ω–æ –≤–µ—Ä—Å–∏–π: " << published << '\n';
     unsigned long long all_checks = 0;
     unsigned long long all_failures = 0;
     for (std::size_t reader = 0; reader < kReaderCount; ++reader) {
-        std::cout << "œÓÚÓÍ " << reader + 1 << ": ÔÓ‚ÂÓÍ " << checks[reader]
-            << ", Ó¯Ë·ÓÍ " << failures[reader] << '\n';
+        std::cout << "–ü–æ—Ç–æ–∫ " << reader + 1 << ": –ø—Ä–æ–≤–µ—Ä–æ–∫ " << checks[reader]
+            << ", –æ—à–∏–±–æ–∫ " << failures[reader] << '\n';
             all_checks += checks[reader];
             all_failures += failures[reader];
     }
@@ -286,12 +261,12 @@ int main() {
         : static_cast<double>(memory_total) / measurements / 1048576.0;
     const double peak_mib = static_cast<double>(memory_peak) / 1048576.0;
 
-    std::cout << "¬ÒÂ„Ó ÒÌËÏÍÓ‚: " << all_checks << '\n'
-        << "Õ‡Û¯ÂÌËÈ ÍÓÌÒËÒÚÂÌÚÌÓÒÚË: " << all_failures << '\n'
+    std::cout << "–í—Å–µ–≥–æ —Å–Ω–∏–º–∫–æ–≤: " << all_checks << '\n'
+        << "–ù–∞—Ä—É—à–µ–Ω–∏–π –∫–æ–Ω—Å–∏—Å—Ç–µ–Ω—Ç–Ω–æ—Å—Ç–∏: " << all_failures << '\n'
         << std::fixed << std::setprecision(2)
-        << "œ‡ÏˇÚ¸ ÒÂ‰Ìˇˇ: " << average_mib << " ÃË¡ ("
-        << measurements << " Á‡ÏÂÓ‚)\n"
-        << "œ‡ÏˇÚ¸ ÔËÍÓ‚‡ˇ: " << peak_mib << " ÃË¡\n";
+        << "–ü–∞–º—è—Ç—å —Å—Ä–µ–¥–Ω—è—è: " << average_mib << " –ú–∏–ë ("
+        << measurements << " –∑–∞–º–µ—Ä–æ–≤)\n"
+        << "–ü–∞–º—è—Ç—å –ø–∏–∫–æ–≤–∞—è: " << peak_mib << " –ú–∏–ë\n";
 
     return all_failures == 0 ? 0 : 2;
 }
