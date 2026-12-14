@@ -145,13 +145,15 @@ private:
                 ++it;
             }
         }
-        std::atomic<StackNode*> top_{ nullptr };
-        std::atomic<uint64_t> global_version_{ 1 };
 
-        std::array<std::atomic<uint64_t>, kTotalThreads> subscribers_;
+    }
+    std::atomic<StackNode*> top_{ nullptr };
+    std::atomic<uint64_t> global_version_{ 1 };
 
-        std::vector<RetiredNode> retired_;
-    };
+    std::array<std::atomic<uint64_t>, kTotalThreads> subscribers_;
+
+    std::vector<RetiredNode> retired_;
+};
 
     bool snapshot_is_valid(const PositionStack::StackNode* snapshot) {
         std::size_t expected_index = (snapshot != nullptr)
